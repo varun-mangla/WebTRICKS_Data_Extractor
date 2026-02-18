@@ -1,0 +1,92 @@
+!pip install requests pandas openpyxl
+
+import requests
+import pandas as pd
+
+print("📊 WEBTRIS API TO EXCEL TOOL")
+
+site_id = input("Enter Site ID (example: 5325): ")
+
+start_date = "01012019"
+end_date = "31122024"
+page_size = 40000
+
+base_url = "https://webtris.highwaysengland.co.uk/api/v1/reports/Daily"
+
+headers = {
+    "User-Agent": "Mozilla/5.0"
+}
+
+params = {
+    "sites": site_id,
+    "start_date": start_date,
+    "end_date": end_date,
+    "page": 1,
+    "page_size": page_size
+}
+
+all_rows = []
+
+print("\nFetching data...")
+
+while True:
+  
+    response = requests.get(base_url, params=params, headers=headers)
+
+    # Check if response is valid
+    if response.status_code != 200:
+        print("❌ API Error:", response.status_code)
+        break
+
+    try:
+        data = response.json()
+    except:
+        print("❌ Failed to decode JSON. API may be blocking request.")
+        print(response.text[:500])
+        break
+
+    rows = data.get("Rows", [])
+
+    if not rows:
+        break
+
+    all_rows.extend(rows)
+    print(f"Fetched Page {params['page']}")
+
+    params["page"] += 1
+
+print("\nTotal Records Fetched:", len(all_rows))
+
+if all_rows:
+    df = pd.DataFrame(all_rows)
+    file_name = f"traffic_data_site_{site_id}.xlsx"
+    df.to_excel(file_name, index=False)
+    print("✅ Excel file created:", file_name)
+else:
+    print("⚠️ No data found.")
+
+
+import os
+
+if all_rows:
+    df = pd.DataFrame(all_rows)
+
+    try:
+        # Works in .py script
+        base_path = os.path.dirname(os.path.abspath(__file__))
+    except NameError:
+        # Works in Notebook / Colab
+        base_path = os.getcwd()
+
+    file_name = f"traffic_data_site_{site_id}.xlsx"
+    full_path = os.path.join(base_path, file_name)
+
+    df.to_excel(full_path, index=False)
+
+    print("✅ Excel saved at:", full_path)
+
+else:
+    print("⚠️ No data found.")
+
+from google.colab import files
+files.download(full_path)
